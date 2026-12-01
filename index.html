@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cirugías</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <section id="login">
+    <h1>Cirugías</h1>
+    <form id="form-login">
+      <input type="email" id="email" placeholder="Email" required>
+      <input type="password" id="password" placeholder="Contraseña" required>
+      <button type="submit">Ingresar</button>
+    </form>
+    <p id="mensaje"></p>
+  </section>
+
+  <section id="panel" hidden>
+    <header class="encabezado">
+      <h1>Próximas cirugías</h1>
+      <button id="btn-salir" class="boton-secundario">Salir</button>
+    </header>
+    <div id="lista"></div>
+  </section>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

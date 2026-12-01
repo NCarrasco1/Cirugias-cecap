@@ -1,0 +1,9 @@
+# Claves y configuración local: NUNCA al repositorio
+.env
+.env.*
+*.key
+
+# Configuración del editor y del sistema
+.vscode/
+.DS_Store
+Thumbs.db
