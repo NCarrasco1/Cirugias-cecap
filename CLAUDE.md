@@ -13,7 +13,8 @@ Cargan los datos de cada paciente (con el bot, más adelante) y esta página les
 ## Stack
 - Página estática: `index.html`, `styles.css`, `app.js` (módulo ES, supabase-js desde esm.sh). Se prueba con Live Server en VS Code.
 - Datos: Supabase, proyecto `cirugias-derma` (región São Paulo, plan Free).
-- Publicación prevista: GitHub Pages (solo el código; nunca datos de pacientes en el repo).
+- Publicada en GitHub Pages: https://ncarrasco1.github.io/Cirugias-cecap/ (repo público NCarrasco1/Cirugias-cecap, rama `main`; solo código, nunca datos de pacientes).
+- Pendiente: autenticar Git en la PC (`gh auth login` + `gh auth setup-git`) y reconciliar la rama local `master` con `main` del remoto (el primer commit se subió por la web).
 
 ## Base de datos (ya creada)
 - `equipo (user_id uuid PK → auth.users, nombre)`: quiénes pueden ver los datos.
@@ -42,9 +43,18 @@ Cargan los datos de cada paciente (con el bot, más adelante) y esta página les
 - Evitar: etiquetas en mayúsculas, sombras genéricas, animaciones decorativas.
 - Siempre: responsive, foco visible con teclado, contraste accesible.
 
+## Decisiones (03/12/2026)
+- Entrada principal: la PWA (app instalada en el iPhone) con carga por texto o dictado (micrófono del teclado).
+- Bot de WhatsApp: postergado. Solo si la PWA no les funciona (más mantenimiento y dependencia de Meta).
+- Avisos: email automático los miércoles (pg_cron + Resend) y botón "Enviar por WhatsApp" (link wa.me).
+- Sin delete desde la app: se marca como cancelado.
+
 ## Pendiente
 - Confirmar campos con las dermatólogas (nombre completo: sí; plazo de conservación: en stand-by).
-- Publicar en GitHub Pages.
+- Policies de insert/update (Nico).
+- Edge Function `interpretar` (texto → ficha con IA; clave en secrets) (Nico).
+- Botones Operado / Cancelar / Enviar por WhatsApp.
+- Campo de orden u horario dentro del día (a consultar con ellas).
 - Fotos (tabla + bucket privado).
 - Bot (WhatsApp 1 a 1 con API oficial o Telegram) que carga en Supabase con la secret key.
 - Recordatorio el día anterior.

@@ -2,31 +2,106 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Cirugías</title>
+
+  <!-- App instalable (PWA): nombre, ícono y colores al agregarla a la pantalla de inicio -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#EEF1F0">
+  <link rel="icon" href="icons/icono-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Cirugías">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <!-- Pantalla 1: ingreso -->
   <section id="login">
     <h1>Cirugías</h1>
     <form id="form-login">
-      <input type="email" id="email" placeholder="Email" required>
-      <input type="password" id="password" placeholder="Contraseña" required>
+      <input type="email" id="email" placeholder="Email" autocomplete="username" required>
+      <input type="password" id="password" placeholder="Contraseña" autocomplete="current-password" required>
       <button type="submit">Ingresar</button>
     </form>
     <p id="mensaje"></p>
   </section>
 
+  <!-- Pantalla 2: lista de cirugías -->
   <section id="panel" hidden>
     <header class="encabezado">
       <h1>Próximas cirugías</h1>
       <button id="btn-salir" class="boton-secundario">Salir</button>
     </header>
     <div id="lista"></div>
+    <button id="btn-nuevo" class="boton-flotante">Nuevo paciente</button>
   </section>
+
+  <!-- Pantalla 3: cargar un paciente -->
+  <section id="nuevo" hidden>
+    <header class="encabezado">
+      <h1>Nuevo paciente</h1>
+      <button id="btn-cancelar-nuevo" class="boton-secundario" type="button">Cancelar</button>
+    </header>
+
+    <!-- Paso 1: texto libre o dictado -->
+    <div id="paso-texto">
+      <form id="form-texto" class="ficha">
+        <label for="texto-libre">Escribí o dictá los datos del paciente</label>
+        <p class="ayuda" id="ayuda-texto">
+          Para dictar, tocá el micrófono del teclado. Por ejemplo: “Juan Pérez, 54 años,
+          carcinoma basocelular de 1,5 cm en dorso nasal, para el jueves 10. Está anticoagulado.”
+        </p>
+        <textarea id="texto-libre" rows="6" aria-describedby="ayuda-texto" autocomplete="off" required></textarea>
+        <button type="submit" id="btn-interpretar">Armar ficha</button>
+        <button type="button" id="btn-a-mano" class="boton-enlace">Completar a mano</button>
+      </form>
+    </div>
+
+    <!-- Paso 2: revisar y guardar -->
+    <div id="paso-ficha" hidden>
+      <p id="ficha-aviso" class="ficha-aviso" role="status"></p>
+      <details id="texto-original" class="texto-original" hidden>
+        <summary>Lo que escribiste</summary>
+        <p id="texto-original-contenido"></p>
+      </details>
+      <!-- autocomplete="off": que el navegador no guarde nombres ni diagnósticos de pacientes -->
+      <form id="form-ficha" class="ficha" autocomplete="off">
+        <label>Nombre del paciente
+          <input name="paciente_nombre" required>
+        </label>
+        <div class="fila-doble">
+          <label>Edad
+            <input name="paciente_edad" type="number" inputmode="numeric" min="0" max="120">
+          </label>
+          <label>Tamaño (cm)
+            <input name="tamano_cm" inputmode="decimal" pattern="\d{1,3}([,.]\d)?" title="Un número con hasta un decimal, por ejemplo 1,5">
+          </label>
+        </div>
+        <label>Diagnóstico
+          <input name="diagnostico">
+        </label>
+        <label>Ubicación
+          <input name="ubicacion">
+        </label>
+        <label>Fecha de cirugía
+          <input name="fecha_cirugia" type="date">
+        </label>
+        <label>Notas importantes
+          <textarea name="notas" rows="3"></textarea>
+        </label>
+        <button type="submit" id="btn-guardar">Guardar paciente</button>
+        <button type="button" id="btn-volver-texto" class="boton-enlace">Volver al texto</button>
+      </form>
+    </div>
+  </section>
+
+  <p id="aviso-global" class="aviso-global" role="status" aria-live="polite" hidden></p>
 
   <script type="module" src="app.js"></script>
 </body>

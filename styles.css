@@ -23,6 +23,8 @@
 
 body {
   margin: 0;
+  /* En el iPhone instalado como app: no tapar la isla ni la barra de inicio */
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   font-family: var(--fuente);
   font-size: 1.0625rem;
   line-height: 1.5;
@@ -50,13 +52,15 @@ h1 {
 }
 
 input,
+textarea,
 button {
   font: inherit;
   padding: 0.75rem 0.875rem;
   border-radius: var(--radio);
 }
 
-input {
+input,
+textarea {
   border: 1px solid var(--linea);
   background: var(--hoja);
   color: var(--tinta);
@@ -71,7 +75,9 @@ button {
 }
 
 input:focus-visible,
-button:focus-visible {
+textarea:focus-visible,
+button:focus-visible,
+summary:focus-visible {
   outline: 3px solid var(--violeta);
   outline-offset: 2px;
 }
@@ -82,10 +88,16 @@ button:focus-visible {
 }
 
 /* 4. Panel */
-#panel {
+#panel,
+#nuevo {
   max-width: 40rem;
   margin: 0 auto;
   padding: 1.5rem 1rem 3rem;
+}
+
+/* Espacio abajo para que el botón fijo no tape el último paciente */
+#panel {
+  padding-bottom: 7rem;
 }
 
 .encabezado {
@@ -196,7 +208,116 @@ button:focus-visible {
   font-weight: 700;
 }
 
-/* 7. Pantallas chicas */
+/* 7. Botones */
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+/* "Nuevo paciente": fijo abajo, al alcance del pulgar */
+.boton-flotante {
+  position: fixed;
+  left: 1rem;
+  right: 1rem;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  max-width: 38rem;
+  margin: 0 auto;
+  padding: 1rem;
+  box-shadow: 0 6px 18px rgb(90 62 155 / 0.3);
+}
+
+.boton-enlace {
+  background: transparent;
+  color: var(--violeta);
+  font-weight: 400;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+/* 8. Carga de paciente */
+.ficha {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.ficha label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  font-weight: 700;
+}
+
+.ficha input,
+.ficha textarea {
+  width: 100%;
+  font-weight: 400;
+}
+
+.ficha textarea {
+  resize: vertical;
+}
+
+/* En iPhone, un campo de fecha vacío se achica: le damos alto fijo */
+.ficha input[type="date"] {
+  min-height: 3rem;
+  display: block;
+}
+
+.fila-doble {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.ayuda {
+  margin: -0.5rem 0 0;
+  color: var(--tinta-suave);
+  font-size: 0.9375rem;
+}
+
+.ficha-aviso {
+  margin: 0 0 1rem;
+  font-weight: 700;
+}
+
+.ficha-aviso:empty {
+  display: none;
+}
+
+.texto-original {
+  margin-bottom: 1.25rem;
+  padding: 0.75rem 1rem;
+  background: var(--hoja);
+  border-radius: var(--radio);
+  color: var(--tinta-suave);
+}
+
+.texto-original summary {
+  cursor: pointer;
+}
+
+.texto-original p {
+  margin: 0.5rem 0 0;
+  white-space: pre-wrap;
+}
+
+/* Mensaje que aparece arriba y se va solo */
+.aviso-global {
+  position: fixed;
+  top: calc(1rem + env(safe-area-inset-top));
+  left: 1rem;
+  right: 1rem;
+  max-width: 24rem;
+  margin: 0 auto;
+  padding: 0.75rem 1rem;
+  background: var(--tinta);
+  color: #fff;
+  border-radius: var(--radio);
+  text-align: center;
+}
+
+/* 9. Pantallas chicas */
 @media (max-width: 380px) {
   .hoja {
     padding: 0 1rem;

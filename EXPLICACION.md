@@ -242,6 +242,10 @@ Roles:
 
 ## 5. Glosario rápido
 
+- **PWA**: página web instalable como app.
+- **Edge Function**: una función que corre en los servidores de Supabase (para cosas que no pueden ir en la página, como claves secretas).
+- **`using` / `with check`**: en una policy, `using` filtra qué filas existentes podés tocar; `with check` valida cómo queda la fila después de escribir.
+
 - **API**: la "ventanilla" por la que un programa le pide cosas a otro.
 - **CDN**: servidor público desde donde se descargan librerías.
 - **Token / sesión**: credencial temporal que prueba que ya te logueaste.
@@ -251,3 +255,68 @@ Roles:
 - **GRANT**: dar permiso a un rol sobre una tabla.
 - **XSS**: inyectar código en una página a través de datos.
 - **Mínimo privilegio**: cada uno tiene solo los permisos que necesita.
+
+---
+
+## 6. La app en el celular (PWA)
+
+Una **PWA** (*Progressive Web App*) es una página web que se puede "instalar" como app.
+No pasa por la App Store: en el iPhone se abre el link en Safari → **Compartir → Agregar a pantalla de inicio**.
+
+Qué la hace instalable:
+- **`manifest.json`**: la "ficha" de la app: nombre (`short_name` es el que va debajo del ícono),
+  colores, ícono y `display: "standalone"` (se abre sin barra de direcciones, como una app).
+- **Íconos** en `icons/`: 192 y 512 px para Android, y `apple-touch-icon.png` (180 px) para iPhone.
+- **Etiquetas `<meta>` de Apple** en el `<head>`: título bajo el ícono y estilo de la barra de estado.
+- **`viewport-fit=cover` + `env(safe-area-inset-*)`**: en iPhones con isla o barra de inicio,
+  el CSS agrega el margen justo para que nada quede tapado.
+
+Detalles:
+- Cuando se sube un cambio a GitHub, la app se actualiza sola (es la misma página).
+- La app instalada guarda su sesión aparte de Safari: la primera vez hay que iniciar sesión adentro de la app.
+- No usamos *service worker* (el componente que permite funcionar sin internet). Para esta app no hace falta,
+  y evita problemas de versiones viejas guardadas en caché.
+
+## 7. Cargar un paciente (texto o dictado)
+
+Flujo en tres pasos:
+
+```
+"Nuevo paciente" → 1. Texto libre / dictado → 2. Ficha para revisar → Guardar
+                         │                         ▲
+                         └── Edge Function ────────┘
+                             "interpretar" (IA)
+```
+
+1. **Texto libre**: la doctora escribe, o dicta con el **micrófono del teclado del iPhone**
+   (el teléfono transcribe solo; no tuvimos que programar audio).
+2. **Armar ficha**: la página manda el texto a una *Edge Function* de Supabase llamada `interpretar`,
+   que usa IA para separar nombre, edad, diagnóstico, tamaño, ubicación, fecha y notas.
+   También se le manda la **fecha de hoy** para que entienda "el jueves 10".
+   - Si la función falla o todavía no existe, la página igual muestra la ficha **vacía para completar a mano**.
+     Nunca se queda trabada.
+3. **Revisar y guardar**: la ficha siempre se muestra antes de guardar. La IA puede equivocarse
+   ("1,5" vs "15"); la persona confirma.
+
+Al guardar:
+```js
+supabase.from('cirugias').insert({ ..., cargado_por: session.user.id })
+```
+- Es un `insert` común, pero **la base vuelve a controlar todo** con las policies de escritura:
+  que seas del equipo y que `cargado_por` sea tu propio usuario (no podés cargar a nombre de otra).
+- Si RLS rechaza, Postgres devuelve el código `42501` y la página muestra "no tenés permiso".
+
+Detalles de código:
+- `$ = (id) => document.getElementById(id)`: un atajo para no escribir lo mismo cada vez.
+- `mostrarVista('panel' | 'login' | 'nuevo')`: muestra una pantalla y oculta las otras.
+- `aEntero`, `aDecimal`, `textoONull`: convierten lo que se escribe en un formulario (siempre texto)
+  al tipo de dato de la base. `aDecimal('1,5')` acepta coma argentina → `1.5`.
+  Un campo vacío se guarda como `null` (sin dato), no como texto vacío.
+- El botón se deshabilita mientras guarda (`disabled`) para evitar cargar el mismo paciente dos veces
+  con un doble toque.
+
+Seguridad y privacidad en la carga:
+- `autocomplete="off"` en la ficha: el navegador no guarda nombres ni diagnósticos para sugerirlos después.
+- Los datos que vienen de la IA se ponen en los campos con `.value` (texto plano), nunca como HTML.
+- El texto original se muestra con `textContent`.
+- **No se puede borrar** desde la app: para sacar a alguien de la lista se lo marca como cancelado (próximo paso).
