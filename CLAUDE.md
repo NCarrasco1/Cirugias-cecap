@@ -14,7 +14,7 @@ Cargan los datos de cada paciente (con el bot, más adelante) y esta página les
 - Página estática: `index.html`, `styles.css`, `app.js` (módulo ES, supabase-js desde esm.sh). Se prueba con Live Server en VS Code.
 - Datos: Supabase, proyecto `cirugias-derma` (región São Paulo, plan Free).
 - Publicada en GitHub Pages: https://ncarrasco1.github.io/Cirugias-cecap/ (repo público NCarrasco1/Cirugias-cecap, rama `main`; solo código, nunca datos de pacientes).
-- Pendiente: autenticar Git en la PC (`gh auth login` + `gh auth setup-git`) y reconciliar la rama local `master` con `main` del remoto (el primer commit se subió por la web).
+- Git configurado en la PC con `gh` (cuenta NCarrasco1). Para publicar: commit + Sincronizar (push a `main`); GitHub Pages se actualiza solo.
 
 ## Base de datos (ya creada)
 - `equipo (user_id uuid PK → auth.users, nombre)`: quiénes pueden ver los datos.
@@ -51,7 +51,6 @@ Cargan los datos de cada paciente (con el bot, más adelante) y esta página les
 
 ## Pendiente
 - Confirmar campos con las dermatólogas (nombre completo: sí; plazo de conservación: en stand-by).
-- Policies de insert/update (Nico).
 - Edge Function `interpretar` (texto → ficha con IA; clave en secrets) (Nico).
 - Botones Operado / Cancelar / Enviar por WhatsApp.
 - Campo de orden u horario dentro del día (a consultar con ellas).

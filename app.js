@@ -8,10 +8,10 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = (id) => document.getElementById(id);
 
 // =====================================================================
-// Pantallas: login, panel y nuevo. Se muestra una sola a la vez.
+// Pantallas: login, panel, nuevo (cargar/editar), historial y cuenta. Se muestra una sola a la vez.
 // =====================================================================
 function mostrarVista(nombre) {
-  for (const vista of ['login', 'panel', 'nuevo']) {
+  for (const vista of ['login', 'panel', 'nuevo', 'historial', 'cuenta']) {
     $(vista).hidden = vista !== nombre;
   }
   window.scrollTo(0, 0);
@@ -54,7 +54,9 @@ $('btn-salir').addEventListener('click', async () => {
   await supabase.auth.signOut();
   // Limpiar todo lo que tenga datos de pacientes
   $('lista').replaceChildren();
+  $('lista-historial').replaceChildren();
   limpiarNuevo();
+  $('form-cuenta').reset();
   mostrarVista('login');
 });
 
@@ -82,7 +84,13 @@ async function cargarCirugias() {
     return;
   }
 
-  // Agrupar las cirugías por día (ya vienen ordenadas por fecha)
+  dibujarPorDia(lista, data, 'pendientes');
+}
+
+// Agrupa una lista de cirugías por día y la dibuja dentro de "contenedor".
+// La usan la lista de pendientes y el historial.
+function dibujarPorDia(contenedor, data, modo) {
+  // Agrupar por día (ya vienen ordenadas por fecha)
   const porDia = {};
   for (const c of data) {
     const dia = c.fecha_cirugia ?? 'sin-fecha';
@@ -108,17 +116,17 @@ async function cargarCirugias() {
     const hoja = document.createElement('ul');
     hoja.className = 'hoja';
     for (const c of cirugias) {
-      hoja.append(crearFila(c));
+      hoja.append(crearFila(c, modo));
     }
 
     grupo.append(tituloDia, cantidad, hoja);
-    lista.append(grupo);
+    contenedor.append(grupo);
   }
 }
 
 // Una fila por paciente.
 // Siempre textContent (nunca innerHTML): los datos los escribe gente (protección XSS).
-function crearFila(c) {
+function crearFila(c, modo = 'pendientes') {
   const fila = document.createElement('li');
   fila.className = 'paciente';
 
@@ -158,7 +166,130 @@ function crearFila(c) {
     fila.append(notas);
   }
 
+  // Acciones sobre el paciente: distintas en la lista y en el historial
+  const acciones = document.createElement('div');
+  acciones.className = 'paciente-acciones';
+
+  if (modo === 'historial') {
+    const estado = document.createElement('p');
+    estado.className = `paciente-estado estado-${c.estado}`;
+    estado.textContent = c.estado === 'operado' ? 'Operado' : 'Cancelado';
+    fila.append(estado);
+
+    acciones.append(
+      crearBotonAccion('Volver a pendiente', `Volver a poner a ${c.paciente_nombre} como pendiente`, () => volverAPendiente(c)),
+    );
+  } else {
+    acciones.append(
+      crearBotonAccion('Operado', `Marcar a ${c.paciente_nombre} como operado`, () => cambiarEstado(c, 'operado')),
+      crearBotonAccion('Editar', `Editar los datos de ${c.paciente_nombre}`, () => editarPaciente(c)),
+      crearBotonAccion('Cancelar cirugía', `Cancelar la cirugía de ${c.paciente_nombre}`, () => cambiarEstado(c, 'cancelado')),
+    );
+  }
+  fila.append(acciones);
+
   return fila;
+}
+
+// aria-label: lo que lee un lector de pantalla (dice de qué paciente es cada botón)
+function crearBotonAccion(texto, descripcion, alTocar) {
+  const boton = document.createElement('button');
+  boton.type = 'button';
+  boton.textContent = texto;
+  boton.setAttribute('aria-label', descripcion);
+  boton.addEventListener('click', alTocar);
+  return boton;
+}
+
+// Operado o cancelado: el paciente sale de la lista (no se borra, cambia su estado)
+async function cambiarEstado(c, estado) {
+  const pregunta = estado === 'operado'
+    ? `¿Marcar a ${c.paciente_nombre} como operado? Sale de la lista.`
+    : `¿Cancelar la cirugía de ${c.paciente_nombre}? Sale de la lista.`;
+  if (!confirm(pregunta)) return;
+
+  const { error } = await supabase.from('cirugias').update({ estado }).eq('id', c.id);
+  if (error) {
+    console.error(error);
+    avisar('No se pudo actualizar. Probá de nuevo.');
+    return;
+  }
+
+  await cargarCirugias();
+  avisar(estado === 'operado' ? `${c.paciente_nombre}: operado` : `${c.paciente_nombre}: cirugía cancelada`, {
+    textoBoton: 'Deshacer',
+    alTocar: async () => {
+      await supabase.from('cirugias').update({ estado: 'pendiente' }).eq('id', c.id);
+      await cargarCirugias();
+      avisar('Cambio deshecho');
+    },
+  });
+}
+
+// =====================================================================
+// Historial: operados y cancelados, del más reciente al más viejo
+// =====================================================================
+$('btn-historial').addEventListener('click', () => {
+  mostrarVista('historial');
+  cargarHistorial();
+});
+
+$('btn-cerrar-historial').addEventListener('click', () => {
+  $('lista-historial').replaceChildren();
+  mostrarPanel();
+});
+
+async function cargarHistorial() {
+  const lista = $('lista-historial');
+  lista.textContent = 'Cargando…';
+
+  const { data, error } = await supabase
+    .from('cirugias')
+    .select('*, autora:equipo(nombre)')
+    .neq('estado', 'pendiente')
+    .order('fecha_cirugia', { ascending: false, nullsFirst: false })
+    .limit(200);
+
+  lista.replaceChildren();
+
+  if (error) {
+    lista.textContent = 'No se pudo cargar el historial.';
+    console.error(error);
+    return;
+  }
+
+  if (data.length === 0) {
+    lista.textContent = 'Todavía no hay pacientes operados ni cancelados.';
+    return;
+  }
+
+  dibujarPorDia(lista, data, 'historial');
+}
+
+async function volverAPendiente(c) {
+  if (!confirm(`¿Volver a poner a ${c.paciente_nombre} en la lista de pendientes?`)) return;
+
+  const { error } = await supabase.from('cirugias').update({ estado: 'pendiente' }).eq('id', c.id);
+  if (error) {
+    console.error(error);
+    avisar('No se pudo actualizar. Probá de nuevo.');
+    return;
+  }
+
+  await cargarHistorial();
+  avisar(`${c.paciente_nombre} volvió a pendientes`);
+}
+
+// Editar: se reusa la misma ficha de "Nuevo paciente", ya completa
+let idEditando = null;
+
+function editarPaciente(c) {
+  limpiarNuevo();
+  idEditando = c.id;
+  $('titulo-nuevo').textContent = 'Editar paciente';
+  $('btn-volver-texto').hidden = true;
+  mostrarVista('nuevo');
+  mostrarFicha(c, '', '');
 }
 
 // =====================================================================
@@ -260,7 +391,15 @@ $('form-ficha').addEventListener('submit', async (evento) => {
   boton.disabled = true;
   boton.textContent = 'Guardando…';
 
-  const { error } = await supabase.from('cirugias').insert(fila);
+  // Editar = update de esa fila (sin tocar quién lo cargó). Nuevo = insert.
+  const editando = idEditando !== null;
+  let error;
+  if (editando) {
+    delete fila.cargado_por;
+    ({ error } = await supabase.from('cirugias').update(fila).eq('id', idEditando));
+  } else {
+    ({ error } = await supabase.from('cirugias').insert(fila));
+  }
 
   boton.disabled = false;
   boton.textContent = 'Guardar paciente';
@@ -275,10 +414,13 @@ $('form-ficha').addEventListener('submit', async (evento) => {
 
   limpiarNuevo();
   mostrarPanel();
-  avisar(`Paciente guardado: ${fila.paciente_nombre}`);
+  avisar(editando ? `Cambios guardados: ${fila.paciente_nombre}` : `Paciente guardado: ${fila.paciente_nombre}`);
 });
 
 function limpiarNuevo() {
+  idEditando = null;
+  $('titulo-nuevo').textContent = 'Nuevo paciente';
+  $('btn-volver-texto').hidden = false;
   $('form-texto').reset();
   $('form-ficha').reset();
   $('ficha-aviso').textContent = '';
@@ -288,17 +430,70 @@ function limpiarNuevo() {
   $('paso-texto').hidden = false;
 }
 
-// Mensaje corto arriba de la pantalla, que se va solo
+// Mensaje corto arriba de la pantalla, que se va solo.
+// Opcional: un botón (por ejemplo "Deshacer") con lo que hace al tocarlo.
 let temporizadorAviso;
-function avisar(texto) {
+function avisar(texto, opciones = {}) {
   const aviso = $('aviso-global');
-  aviso.textContent = texto;
+  const accion = $('aviso-accion');
+  $('aviso-texto').textContent = texto;
+
+  accion.hidden = !opciones.textoBoton;
+  accion.textContent = opciones.textoBoton ?? '';
+  accion.onclick = () => {
+    aviso.hidden = true;
+    opciones.alTocar?.();
+  };
+
   aviso.hidden = false;
   clearTimeout(temporizadorAviso);
   temporizadorAviso = setTimeout(() => {
     aviso.hidden = true;
-  }, 4000);
+  }, opciones.textoBoton ? 7000 : 4000);
 }
+
+// =====================================================================
+// Cambiar contraseña
+// =====================================================================
+$('btn-cuenta').addEventListener('click', () => {
+  $('form-cuenta').reset();
+  $('cuenta-aviso').textContent = '';
+  mostrarVista('cuenta');
+});
+
+$('btn-cancelar-cuenta').addEventListener('click', () => {
+  $('form-cuenta').reset();
+  mostrarPanel();
+});
+
+$('form-cuenta').addEventListener('submit', async (evento) => {
+  evento.preventDefault();
+  const { nueva, repetida } = evento.target.elements;
+
+  if (nueva.value !== repetida.value) {
+    $('cuenta-aviso').textContent = 'Las contraseñas no coinciden.';
+    return;
+  }
+
+  const boton = $('btn-guardar-clave');
+  boton.disabled = true;
+  const { error } = await supabase.auth.updateUser({ password: nueva.value });
+  boton.disabled = false;
+
+  if (error) {
+    console.error(error);
+    const mensajes = {
+      same_password: 'La contraseña nueva tiene que ser distinta de la actual.',
+      weak_password: 'La contraseña es muy débil. Probá con una más larga.',
+    };
+    $('cuenta-aviso').textContent = mensajes[error.code] ?? 'No se pudo cambiar la contraseña. Probá de nuevo.';
+    return;
+  }
+
+  evento.target.reset();
+  mostrarPanel();
+  avisar('Contraseña actualizada');
+});
 
 // =====================================================================
 // Ayudantes de formato

@@ -320,3 +320,53 @@ Seguridad y privacidad en la carga:
 - Los datos que vienen de la IA se ponen en los campos con `.value` (texto plano), nunca como HTML.
 - El texto original se muestra con `textContent`.
 - **No se puede borrar** desde la app: para sacar a alguien de la lista se lo marca como cancelado (próximo paso).
+
+## 8. Operado, cancelar, editar y cambiar contraseña
+
+**Operado / Cancelar cirugía**
+```js
+supabase.from('cirugias').update({ estado: 'operado' }).eq('id', c.id)
+```
+- Es un `update` de una sola columna, de una sola fila (`.eq('id', ...)` = `where id = ...`).
+- **No se borra nada**: cambia el `estado`, y como la lista solo muestra `pendiente`, el paciente sale de la vista.
+- Antes pregunta con `confirm(...)` (la ventanita nativa del celular).
+- Después aparece un aviso con **Deshacer** durante 7 segundos: vuelve el estado a `pendiente`.
+  Es más amable que pedir confirmaciones dobles: el error se arregla con un toque.
+
+**Editar**
+- Reusa la misma ficha de "Nuevo paciente", pero completa con los datos actuales.
+- La variable `idEditando` dice en qué modo está: `null` = nuevo (`insert`), con un id = editar (`update`).
+- Al editar no se manda `cargado_por`: quién lo cargó no cambia.
+
+**Cambiar contraseña**
+```js
+supabase.auth.updateUser({ password: nueva })
+```
+- Supabase cambia la contraseña de quien está logueado (no hay forma de cambiar la de otra persona).
+- Se pide dos veces para evitar errores de tipeo, y mínimo 8 caracteres.
+- `autocomplete="new-password"`: el celular ofrece generar y guardar una contraseña segura.
+
+**Accesibilidad**
+- Cada botón tiene `aria-label` con el nombre del paciente ("Marcar a Juan Pérez como operado"),
+  porque para un lector de pantalla tres botones "Operado" iguales no dicen de quién son.
+
+**Privilegios por columna (seguridad en la base)**
+La policy de `update` decide *qué filas* se pueden editar. Con `grant update (columnas...)`
+se decide además *qué columnas*: así nadie puede cambiar `cargado_por` ni `creado_en`,
+ni siquiera llamando a la API a mano.
+
+## 9. Historial
+
+- Link "Ver operados y cancelados" al final de la lista.
+- Misma consulta que la lista, pero al revés:
+  ```js
+  .neq('estado', 'pendiente')                                  // where estado <> 'pendiente'
+  .order('fecha_cirugia', { ascending: false, nullsFirst: false }) // más reciente primero, sin fecha al final
+  .limit(200)                                                  // no traer miles de filas de golpe
+  ```
+- **Reutilizar código**: la agrupación por día se sacó a una función propia, `dibujarPorDia(contenedor, data, modo)`,
+  que usan la lista y el historial. `modo` decide qué botones lleva cada paciente:
+  en la lista, Operado / Editar / Cancelar; en el historial, "Volver a pendiente".
+- Nada se borra: el historial crece hasta que se defina el plazo de conservación con las doctoras
+  (después, borrado automático con `pg_cron`).
+

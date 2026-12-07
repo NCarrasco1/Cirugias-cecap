@@ -39,13 +39,17 @@
       <button id="btn-salir" class="boton-secundario">Salir</button>
     </header>
     <div id="lista"></div>
+    <p class="pie">
+      <button id="btn-historial" class="boton-enlace" type="button">Ver operados y cancelados</button>
+      <button id="btn-cuenta" class="boton-enlace" type="button">Cambiar contraseña</button>
+    </p>
     <button id="btn-nuevo" class="boton-flotante">Nuevo paciente</button>
   </section>
 
-  <!-- Pantalla 3: cargar un paciente -->
+  <!-- Pantalla 3: cargar o editar un paciente -->
   <section id="nuevo" hidden>
     <header class="encabezado">
-      <h1>Nuevo paciente</h1>
+      <h1 id="titulo-nuevo">Nuevo paciente</h1>
       <button id="btn-cancelar-nuevo" class="boton-secundario" type="button">Cancelar</button>
     </header>
 
@@ -101,7 +105,39 @@
     </div>
   </section>
 
-  <p id="aviso-global" class="aviso-global" role="status" aria-live="polite" hidden></p>
+  <!-- Pantalla 4: historial (operados y cancelados) -->
+  <section id="historial" hidden>
+    <header class="encabezado">
+      <h1>Historial</h1>
+      <button id="btn-cerrar-historial" class="boton-secundario" type="button">Volver</button>
+    </header>
+    <div id="lista-historial"></div>
+  </section>
+
+  <!-- Pantalla 5: cambiar contraseña -->
+  <section id="cuenta" hidden>
+    <header class="encabezado">
+      <h1>Cambiar contraseña</h1>
+      <button id="btn-cancelar-cuenta" class="boton-secundario" type="button">Volver</button>
+    </header>
+    <form id="form-cuenta" class="ficha">
+      <label>Contraseña nueva
+        <input type="password" name="nueva" autocomplete="new-password" minlength="8" required>
+      </label>
+      <label>Repetila
+        <input type="password" name="repetida" autocomplete="new-password" minlength="8" required>
+      </label>
+      <p class="ayuda">Mínimo 8 caracteres. Usá una que no uses en otro lado.</p>
+      <p id="cuenta-aviso" class="ficha-aviso" role="status"></p>
+      <button type="submit" id="btn-guardar-clave">Guardar contraseña</button>
+    </form>
+  </section>
+
+  <!-- Mensaje corto arriba (con botón opcional, por ejemplo "Deshacer") -->
+  <div id="aviso-global" class="aviso-global" role="status" aria-live="polite" hidden>
+    <span id="aviso-texto"></span>
+    <button id="aviso-accion" class="aviso-accion" type="button" hidden></button>
+  </div>
 
   <script type="module" src="app.js"></script>
 </body>
