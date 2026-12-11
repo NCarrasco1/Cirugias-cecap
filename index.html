@@ -19,7 +19,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700&display=swap" rel="stylesheet">
   <!-- ?v=N: subir el número en cada cambio para que los celulares no usen la versión vieja guardada -->
-  <link rel="stylesheet" href="styles.css?v=7">
+  <link rel="stylesheet" href="styles.css?v=8">
 </head>
 <body>
   <!-- Pantalla 1: ingreso -->
@@ -54,8 +54,8 @@
       <button id="btn-cancelar-nuevo" class="boton-secundario" type="button">Cancelar</button>
     </header>
 
-    <!-- Paso 1: texto libre o dictado -->
-    <div id="paso-texto">
+    <!-- Paso 1: texto libre o dictado (solo con IA_ACTIVA = true en app.js) -->
+    <div id="paso-texto" hidden>
       <form id="form-texto" class="ficha">
         <label for="texto-libre">Escribí o dictá los datos del paciente</label>
         <p class="ayuda" id="ayuda-texto">
@@ -70,6 +70,9 @@
 
     <!-- Paso 2: revisar y guardar -->
     <div id="paso-ficha" hidden>
+      <!-- Solo se muestra cuando la IA está activa (IA_ACTIVA en app.js) -->
+      <button type="button" id="btn-ir-texto" class="boton-secundario boton-dictar" hidden>Dictar o pegar todo junto</button>
+      <p id="ayuda-dictado" class="ayuda ayuda-ficha">Podés dictar en cada campo con el micrófono del teclado.</p>
       <p id="ficha-aviso" class="ficha-aviso" role="status"></p>
       <details id="texto-original" class="texto-original" hidden>
         <summary>Lo que escribiste</summary>
@@ -179,6 +182,6 @@
     <button id="aviso-accion" class="aviso-accion" type="button" hidden></button>
   </div>
 
-  <script type="module" src="app.js?v=7"></script>
+  <script type="module" src="app.js?v=8"></script>
 </body>
 </html>

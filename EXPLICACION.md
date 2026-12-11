@@ -455,3 +455,16 @@ Ahora:
 - Expresiones regulares usadas: `\d` = un dígito, `{7,8}` = entre 7 y 8 veces, `^...$` = de principio a fin,
   `[^\s@]+` = uno o más caracteres que no sean espacio ni @.
 
+## 14. Interruptor de la IA (`IA_ACTIVA`)
+
+Mientras la IA que arma la ficha no exista, mostrar "dictá todo y tocá Armar ficha" confundía:
+parecía que la app no andaba.
+
+- En `app.js` hay una constante: `const IA_ACTIVA = false;`.
+- Con `false`: "Nuevo paciente" abre **directo la ficha**. Arriba hay una ayuda:
+  se puede dictar **campo por campo** con el micrófono del teclado (eso funciona sin IA).
+- Con `true`: "Nuevo paciente" abre primero el texto libre, y en la ficha aparece
+  el botón "Dictar o pegar todo junto".
+- Esto se llama *feature flag* (interruptor de funcionalidad): el código de la función nueva
+  ya está, pero apagado. Se prende cambiando una línea cuando esté lista, sin tocar el resto.
+

@@ -343,6 +343,17 @@ button:disabled {
   resize: vertical;
 }
 
+/* Arriba de la ficha: botón para dictar todo junto (con IA) y ayuda */
+.boton-dictar {
+  width: 100%;
+  margin-bottom: 0.75rem;
+}
+
+/* Dos clases para ganarle a ".ayuda", que está más abajo y tiene otro margen */
+.ayuda.ayuda-ficha {
+  margin: 0 0 1.25rem;
+}
+
 /* Campo con error: borde y fondo rojizo, mensaje debajo */
 .ficha input[aria-invalid="true"],
 .ficha textarea[aria-invalid="true"] {

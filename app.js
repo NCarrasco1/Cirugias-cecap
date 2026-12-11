@@ -14,6 +14,11 @@ let librosPDF = null;       // librerías de PDF (se bajan en segundo plano)
 let idEditando = null;      // null = cargando nuevo; un id = editando ese paciente
 let temporizadorAviso;      // para esconder el aviso de arriba
 
+// Interruptor de la IA que arma la ficha desde un texto o dictado.
+// Mientras la Edge Function "interpretar" no exista, queda en false:
+// "Nuevo paciente" abre directo la ficha. Para prenderla, cambiar a true.
+const IA_ACTIVA = false;
+
 // =====================================================================
 // Pantallas: login, panel, nuevo (cargar/editar), historial y cuenta. Se muestra una sola a la vez.
 // =====================================================================
@@ -449,6 +454,7 @@ function editarPaciente(c) {
   idEditando = c.id;
   $('titulo-nuevo').textContent = 'Editar paciente';
   $('btn-volver-texto').hidden = true;
+  $('btn-ir-texto').hidden = true;
   mostrarVista('nuevo');
   mostrarFicha(c, '', '');
 }
@@ -460,6 +466,20 @@ function editarPaciente(c) {
 $('btn-nuevo').addEventListener('click', () => {
   limpiarNuevo();
   mostrarVista('nuevo');
+  if (IA_ACTIVA) {
+    // Con IA: primero el texto libre
+    $('paso-texto').hidden = false;
+    $('texto-libre').focus();
+  } else {
+    // Sin IA: directo a la ficha para completar
+    mostrarFicha({}, '', '');
+  }
+});
+
+// Desde la ficha, ir al texto libre (solo con IA activa)
+$('btn-ir-texto').addEventListener('click', () => {
+  $('paso-ficha').hidden = true;
+  $('paso-texto').hidden = false;
   $('texto-libre').focus();
 });
 
@@ -702,14 +722,15 @@ function limpiarNuevo() {
   idEditando = null;
   limpiarErrores($('form-ficha'));
   $('titulo-nuevo').textContent = 'Nuevo paciente';
-  $('btn-volver-texto').hidden = false;
+  $('btn-volver-texto').hidden = !IA_ACTIVA;
+  $('btn-ir-texto').hidden = !IA_ACTIVA;
   $('form-texto').reset();
   $('form-ficha').reset();
   $('ficha-aviso').textContent = '';
   $('texto-original-contenido').textContent = '';
   $('texto-original').hidden = true;
   $('paso-ficha').hidden = true;
-  $('paso-texto').hidden = false;
+  $('paso-texto').hidden = true;
 }
 
 // Mensaje corto arriba de la pantalla, que se va solo.
