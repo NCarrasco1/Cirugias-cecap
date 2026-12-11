@@ -18,7 +18,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible+Next:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css">
+  <!-- ?v=N: subir el número en cada cambio para que los celulares no usen la versión vieja guardada -->
+  <link rel="stylesheet" href="styles.css?v=7">
 </head>
 <body>
   <!-- Pantalla 1: ingreso -->
@@ -75,30 +76,69 @@
         <p id="texto-original-contenido"></p>
       </details>
       <!-- autocomplete="off": que el navegador no guarde nombres ni diagnósticos de pacientes -->
-      <form id="form-ficha" class="ficha" autocomplete="off">
-        <label>Nombre del paciente
-          <input name="paciente_nombre" required>
-        </label>
-        <div class="fila-doble">
-          <label>Edad
-            <input name="paciente_edad" type="number" inputmode="numeric" min="0" max="120">
+      <!-- novalidate: los errores los marca la app (en rojo, debajo de cada campo), no el cartelito del navegador -->
+      <form id="form-ficha" class="ficha" autocomplete="off" novalidate>
+        <fieldset>
+          <legend>Paciente</legend>
+          <label>Nombre y apellido
+            <input name="paciente_nombre" required>
           </label>
-          <label>Tamaño (cm)
-            <input name="tamano_cm" inputmode="decimal" pattern="\d{1,3}([,.]\d)?" title="Un número con hasta un decimal, por ejemplo 1,5">
+          <div class="fila-doble">
+            <label>DNI
+              <input name="paciente_dni" inputmode="numeric" pattern="[0-9.]{7,10}" title="Solo números, por ejemplo 28396407">
+            </label>
+            <label>Nacimiento
+              <input name="paciente_nacimiento" type="date">
+            </label>
+          </div>
+          <div class="fila-doble">
+            <label>Edad
+              <input name="paciente_edad" type="number" inputmode="numeric" min="0" max="120">
+            </label>
+            <label>Obra social
+              <input name="obra_social">
+            </label>
+          </div>
+          <label>Teléfono
+            <input name="paciente_telefono" type="tel" inputmode="tel">
           </label>
-        </div>
-        <label>Diagnóstico
-          <input name="diagnostico">
-        </label>
-        <label>Ubicación
-          <input name="ubicacion">
-        </label>
-        <label>Fecha de cirugía
-          <input name="fecha_cirugia" type="date">
-        </label>
-        <label>Notas importantes
-          <textarea name="notas" rows="3"></textarea>
-        </label>
+          <label>Mail
+            <input name="paciente_email" type="email" inputmode="email">
+          </label>
+        </fieldset>
+
+        <fieldset>
+          <legend>Cirugía</legend>
+          <div class="fila-doble">
+            <label>Fecha
+              <input name="fecha_cirugia" type="date">
+            </label>
+            <label>Hora
+              <input name="hora" type="time" step="300">
+            </label>
+          </div>
+          <label>Tipo de cirugía
+            <input name="procedimiento" list="tipos-cirugia" placeholder="Por ejemplo: Cirugía de Mohs">
+            <datalist id="tipos-cirugia">
+              <option value="Cirugía de Mohs">
+            </datalist>
+          </label>
+          <label>Diagnóstico
+            <input name="diagnostico">
+          </label>
+          <div class="fila-doble fila-ancha">
+            <label>Ubicación
+              <input name="ubicacion">
+            </label>
+            <label>Tamaño (cm)
+              <input name="tamano_cm" inputmode="decimal" pattern="\d{1,3}([,.]\d)?" title="Un número con hasta un decimal, por ejemplo 1,5">
+            </label>
+          </div>
+          <label>Notas importantes
+            <textarea name="notas" rows="3"></textarea>
+          </label>
+        </fieldset>
+
         <button type="submit" id="btn-guardar">Guardar paciente</button>
         <button type="button" id="btn-volver-texto" class="boton-enlace">Volver al texto</button>
       </form>
@@ -139,6 +179,6 @@
     <button id="aviso-accion" class="aviso-accion" type="button" hidden></button>
   </div>
 
-  <script type="module" src="app.js"></script>
+  <script type="module" src="app.js?v=7"></script>
 </body>
 </html>

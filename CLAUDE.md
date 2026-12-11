@@ -18,7 +18,8 @@ Cargan los datos de cada paciente (con el bot, más adelante) y esta página les
 
 ## Base de datos (ya creada)
 - `equipo (user_id uuid PK → auth.users, nombre)`: quiénes pueden ver los datos.
-- `cirugias (id uuid, paciente_nombre, paciente_edad, diagnostico, tamano_cm numeric(4,1), ubicacion, fecha_cirugia date, notas, estado 'pendiente'|'operado'|'cancelado', cargado_por → equipo, creado_en timestamptz)`.
+- `cirugias (id uuid, paciente_nombre, paciente_edad, diagnostico, tamano_cm numeric(4,1), ubicacion, fecha_cirugia date, notas, estado 'pendiente'|'operado'|'cancelado', cargado_por → equipo, creado_en timestamptz, hora time, procedimiento, paciente_dni text (check 7-8 dígitos), paciente_nacimiento date, paciente_telefono, paciente_email, obra_social)`.
+- `grant update` por columna: todas menos id, cargado_por y creado_en (pasos 07 y 08).
 - RLS activado en ambas. Función `public.es_del_equipo()` (security definer, search_path vacío).
 - Policies: solo `select` para `authenticated` si `es_del_equipo()`.
 - Grants: `select` a `authenticated`. A `anon` no se le da nada.
@@ -48,6 +49,12 @@ Cargan los datos de cada paciente (con el bot, más adelante) y esta página les
 - Bot de WhatsApp: postergado. Solo si la PWA no les funciona (más mantenimiento y dependencia de Meta).
 - Avisos: email automático los miércoles (pg_cron + Resend) y botón "Enviar por WhatsApp" (link wa.me).
 - Sin delete desde la app: se marca como cancelado.
+
+## Reglas del piloto (09/12/2026)
+- Datos reales con nombre completo (hay visto bueno).
+- Cirugías: 2 o 3 jueves por mes (no todos). Los lunes descargan el PDF del día de cirugía para la secretaria.
+- Conservación: 3 meses para operados y cancelados (borrado automático pendiente, pg_cron). Pendientes nunca se borran.
+- Al cambiar app.js o styles.css: subir `?v=N` en index.html.
 
 ## Pendiente
 - Confirmar campos con las dermatólogas (nombre completo: sí; plazo de conservación: en stand-by).

@@ -7,6 +7,7 @@
   --linea: #D5DCD9;
   --violeta: #5A3E9B;
   --aviso: #A8501C;
+  --error: #B42318;
 
   --fuente: "Atkinson Hyperlegible Next", system-ui, sans-serif;
   --radio: 10px;
@@ -139,7 +140,27 @@ summary:focus-visible {
 
 .dia-cantidad {
   color: var(--tinta-suave);
-  margin: 0 0 0.75rem;
+  margin: 0;
+}
+
+.dia-encabezado {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.boton-pdf {
+  flex-shrink: 0;
+  padding: 0.5rem 0.875rem;
+  background: transparent;
+  color: var(--violeta);
+  border: 1px solid var(--linea);
+}
+
+.boton-pdf:hover {
+  border-color: var(--violeta);
 }
 
 .hoja {
@@ -165,6 +186,12 @@ summary:focus-visible {
 .paciente h3,
 .paciente p {
   margin: 0;
+}
+
+.paciente-hora {
+  font-weight: 700;
+  color: var(--violeta);
+  font-variant-numeric: tabular-nums;
 }
 
 .paciente-nombre {
@@ -199,6 +226,22 @@ summary:focus-visible {
   margin-top: 0.375rem;
   font-size: 0.875rem;
   color: var(--tinta-suave);
+}
+
+.paciente .paciente-datos {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0.5rem 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9375rem;
+  color: var(--tinta-suave);
+}
+
+.paciente-datos a {
+  color: var(--violeta);
 }
 
 .paciente .paciente-acciones {
@@ -300,6 +343,19 @@ button:disabled {
   resize: vertical;
 }
 
+/* Campo con error: borde y fondo rojizo, mensaje debajo */
+.ficha input[aria-invalid="true"],
+.ficha textarea[aria-invalid="true"] {
+  border-color: var(--error);
+  background: #FEF3F2;
+}
+
+.error-campo {
+  font-size: 0.9375rem;
+  font-weight: 400;
+  color: var(--error);
+}
+
 /* En iPhone, un campo de fecha vacío se achica: le damos alto fijo */
 .ficha input[type="date"] {
   min-height: 3rem;
@@ -310,6 +366,39 @@ button:disabled {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0.75rem;
+}
+
+/* Ubicación más ancha que el tamaño */
+.fila-ancha {
+  grid-template-columns: 2fr 1fr;
+}
+
+/* Grupos "Paciente" y "Cirugía" en la ficha */
+.ficha fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+
+.ficha fieldset + fieldset {
+  margin-top: 1.25rem;
+}
+
+.ficha legend {
+  padding: 0;
+  margin-bottom: 1rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+/* En iPhone, la hora vacía también se achica */
+.ficha input[type="time"] {
+  min-height: 3rem;
+  display: block;
 }
 
 .ayuda {

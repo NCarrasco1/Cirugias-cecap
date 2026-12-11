@@ -7,6 +7,13 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
 // Atajo para buscar un elemento por su id
 const $ = (id) => document.getElementById(id);
 
+// Variables de estado de la app. Van arriba de todo porque el chequeo de sesión
+// (más abajo) ya puede usarlas al arrancar: una variable "let" no existe
+// hasta que se ejecuta su línea.
+let librosPDF = null;       // librerías de PDF (se bajan en segundo plano)
+let idEditando = null;      // null = cargando nuevo; un id = editando ese paciente
+let temporizadorAviso;      // para esconder el aviso de arriba
+
 // =====================================================================
 // Pantallas: login, panel, nuevo (cargar/editar), historial y cuenta. Se muestra una sola a la vez.
 // =====================================================================
@@ -20,6 +27,7 @@ function mostrarVista(nombre) {
 function mostrarPanel() {
   mostrarVista('panel');
   cargarCirugias();
+  precargarPDF();
 }
 
 // =====================================================================
@@ -68,7 +76,8 @@ async function cargarCirugias() {
     .from('cirugias')
     .select('*, autora:equipo(nombre)')
     .eq('estado', 'pendiente')
-    .order('fecha_cirugia', { ascending: true });
+    .order('fecha_cirugia', { ascending: true })
+    .order('hora', { ascending: true, nullsFirst: false });
 
   const lista = $('lista');
   lista.replaceChildren();
@@ -113,13 +122,30 @@ function dibujarPorDia(contenedor, data, modo) {
     cantidad.className = 'dia-cantidad';
     cantidad.textContent = cirugias.length === 1 ? '1 cirugía' : `${cirugias.length} cirugías`;
 
+    // Encabezado del día: título y cantidad a la izquierda, botón PDF a la derecha
+    const encabezado = document.createElement('div');
+    encabezado.className = 'dia-encabezado';
+    const textos = document.createElement('div');
+    textos.append(tituloDia, cantidad);
+    encabezado.append(textos);
+
+    if (modo === 'pendientes' && dia !== 'sin-fecha') {
+      const botonPDF = document.createElement('button');
+      botonPDF.type = 'button';
+      botonPDF.className = 'boton-pdf';
+      botonPDF.textContent = 'PDF';
+      botonPDF.setAttribute('aria-label', `Descargar la lista del ${formatearDia(dia)} en PDF`);
+      botonPDF.addEventListener('click', () => descargarPDF(dia, cirugias, botonPDF));
+      encabezado.append(botonPDF);
+    }
+
     const hoja = document.createElement('ul');
     hoja.className = 'hoja';
     for (const c of cirugias) {
       hoja.append(crearFila(c, modo));
     }
 
-    grupo.append(tituloDia, cantidad, hoja);
+    grupo.append(encabezado, hoja);
     contenedor.append(grupo);
   }
 }
@@ -149,7 +175,37 @@ function crearFila(c, modo = 'pendientes') {
   tamano.textContent = c.tamano_cm ? `${formatearCm(c.tamano_cm)} cm` : '—';
   tamano.setAttribute('aria-label', c.tamano_cm ? `Lesión de ${formatearCm(c.tamano_cm)} centímetros` : 'Tamaño sin cargar');
 
+  // Hora (si tiene) arriba del nombre
+  if (c.hora) {
+    const hora = document.createElement('p');
+    hora.className = 'paciente-hora';
+    hora.textContent = formatearHora(c.hora);
+    fila.append(hora);
+  }
+
   fila.append(nombre, diagnostico, ubicacion, tamano);
+
+  // Datos administrativos: tipo de cirugía, obra social, DNI, teléfono
+  const datos = document.createElement('ul');
+  datos.className = 'paciente-datos';
+  const agregarDato = (texto) => {
+    const item = document.createElement('li');
+    item.textContent = texto;
+    datos.append(item);
+    return item;
+  };
+  if (c.procedimiento) agregarDato(c.procedimiento);
+  if (c.obra_social) agregarDato(c.obra_social);
+  if (c.paciente_dni) agregarDato(`DNI ${formatearDni(c.paciente_dni)}`);
+  if (c.paciente_telefono) {
+    // El teléfono es un link: tocándolo, el celular llama
+    const item = agregarDato('');
+    const enlace = document.createElement('a');
+    enlace.href = `tel:${c.paciente_telefono.replace(/[^\d+]/g, '')}`;
+    enlace.textContent = c.paciente_telefono;
+    item.append(enlace);
+  }
+  if (datos.children.length > 0) fila.append(datos);
 
   // Quién lo cargó y cuándo (viene de la tabla equipo, gracias al join del select)
   if (c.autora) {
@@ -227,6 +283,112 @@ async function cambiarEstado(c, estado) {
 }
 
 // =====================================================================
+// PDF de un día de cirugías (para la secretaria que organiza el quirófano)
+// =====================================================================
+
+// Las librerías de PDF se bajan en segundo plano al abrir el panel.
+// Así, al tocar "PDF", el archivo se arma al instante y el iPhone deja abrir "Compartir".
+function precargarPDF() {
+  librosPDF ??= Promise.all([
+    import('https://esm.sh/jspdf@2.5.2'),
+    import('https://esm.sh/jspdf-autotable@3.8.4'),
+  ]).catch((error) => {
+    librosPDF = null; // si falla (sin internet), se reintenta la próxima vez
+    throw error;
+  });
+  return librosPDF;
+}
+
+async function descargarPDF(dia, cirugias, boton) {
+  boton.disabled = true;
+  let jsPDF;
+  let autoTable;
+  try {
+    const [modJsPDF, modAutoTable] = await precargarPDF();
+    jsPDF = modJsPDF.jsPDF;
+    // Según cómo se empaquete la librería, la función viene en un lugar u otro
+    const posible = modAutoTable.default;
+    autoTable = typeof posible === 'function' ? posible : posible?.default;
+  } catch (error) {
+    console.error(error);
+    boton.disabled = false;
+    avisar('No se pudo armar el PDF. Revisá la conexión.');
+    return;
+  }
+
+  // Hoja A4 apaisada (más ancha, entran todas las columnas)
+  const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+  const titulo = `Cirugías - ${formatearDia(dia)}`;
+  const generado = new Date().toLocaleDateString('es-AR');
+
+  doc.setFontSize(16);
+  doc.text(titulo, 14, 16);
+  doc.setFontSize(10);
+  doc.setTextColor(94, 107, 103);
+  doc.text(`${cirugias.length} ${cirugias.length === 1 ? 'paciente' : 'pacientes'} - generado el ${generado}`, 14, 23);
+
+  autoTable(doc, {
+    startY: 28,
+    head: [['Hora', 'Paciente', 'Contacto', 'Obra social', 'Cirugía', 'Diagnóstico', 'Ubicación', 'Tamaño', 'Notas', 'Cargó']],
+    body: cirugias.map((c) => [
+      c.hora ? formatearHora(c.hora) : '',
+      // Varias líneas en una celda: nombre, DNI, nacimiento y edad
+      [
+        c.paciente_nombre,
+        c.paciente_dni ? `DNI ${formatearDni(c.paciente_dni)}` : '',
+        c.paciente_nacimiento ? `Nac. ${formatearFechaCorta(c.paciente_nacimiento)}` : '',
+        c.paciente_edad ? `${c.paciente_edad} años` : '',
+      ].filter(Boolean).join('\n'),
+      [c.paciente_telefono, c.paciente_email].filter(Boolean).join('\n'),
+      c.obra_social ?? '',
+      c.procedimiento ?? '',
+      c.diagnostico ?? '',
+      c.ubicacion ?? '',
+      c.tamano_cm ? `${formatearCm(c.tamano_cm)} cm` : '',
+      c.notas ?? '',
+      c.autora?.nombre ?? '',
+    ]),
+    styles: { fontSize: 8, cellPadding: 1.8, valign: 'top' },
+    headStyles: { fillColor: [90, 62, 155] }, // el violeta de la app
+    columnStyles: {
+      0: { cellWidth: 12, fontStyle: 'bold' },
+      1: { cellWidth: 38 },
+      2: { cellWidth: 40 },
+      7: { cellWidth: 15 },
+    },
+    // El nombre (primera línea de la celda Paciente) en negrita
+    didParseCell: (dato) => {
+      if (dato.section === 'body' && dato.column.index === 1) dato.cell.styles.fontStyle = 'bold';
+    },
+    didDrawPage: () => {
+      // Pie de cada página: aviso de privacidad y número de página
+      const alto = doc.internal.pageSize.getHeight();
+      doc.setFontSize(8);
+      doc.setTextColor(94, 107, 103);
+      doc.text('Contiene datos de pacientes. Uso interno: no reenviar ni dejar copias innecesarias.', 14, alto - 8);
+      doc.text(`Página ${doc.getNumberOfPages()}`, doc.internal.pageSize.getWidth() - 14, alto - 8, { align: 'right' });
+    },
+  });
+
+  const nombreArchivo = `cirugias-${dia}.pdf`;
+  const archivo = new File([doc.output('blob')], nombreArchivo, { type: 'application/pdf' });
+  boton.disabled = false;
+
+  // En el celular (pantalla táctil): abrir "Compartir" (WhatsApp, Mail, Archivos…).
+  // En la PC (mouse): descargar directo. Windows también tiene "Compartir", pero ahí molesta más de lo que ayuda.
+  const esCelular = window.matchMedia('(pointer: coarse)').matches;
+  if (esCelular && navigator.canShare?.({ files: [archivo] })) {
+    try {
+      await navigator.share({ files: [archivo], title: titulo });
+      return;
+    } catch (error) {
+      if (error.name === 'AbortError') return; // la persona cerró el menú de compartir
+    }
+  }
+  doc.save(nombreArchivo);
+}
+
+// =====================================================================
 // Historial: operados y cancelados, del más reciente al más viejo
 // =====================================================================
 $('btn-historial').addEventListener('click', () => {
@@ -248,6 +410,7 @@ async function cargarHistorial() {
     .select('*, autora:equipo(nombre)')
     .neq('estado', 'pendiente')
     .order('fecha_cirugia', { ascending: false, nullsFirst: false })
+    .order('hora', { ascending: true, nullsFirst: false })
     .limit(200);
 
   lista.replaceChildren();
@@ -281,8 +444,6 @@ async function volverAPendiente(c) {
 }
 
 // Editar: se reusa la misma ficha de "Nuevo paciente", ya completa
-let idEditando = null;
-
 function editarPaciente(c) {
   limpiarNuevo();
   idEditando = c.id;
@@ -343,9 +504,105 @@ $('btn-volver-texto').addEventListener('click', () => {
   $('texto-libre').focus();
 });
 
+// =====================================================================
+// Validación de la ficha
+// Cada regla recibe lo escrito y devuelve '' si está bien, o el mensaje de error.
+// La base vuelve a controlar lo importante (por ejemplo, el DNI con su "check"),
+// pero acá se avisa antes, en el campo justo y con palabras claras.
+// =====================================================================
+const REGLAS = {
+  paciente_nombre: (v) => (v.trim() === '' ? 'Escribí el nombre del paciente.' : ''),
+  paciente_dni: (v) => {
+    if (v.trim() === '') return '';
+    if (/[^\d.\s]/.test(v)) return 'El DNI lleva solo números.';
+    return /^\d{7,8}$/.test(v.replace(/\D/g, '')) ? '' : 'El DNI tiene que tener 7 u 8 números.';
+  },
+  paciente_nacimiento: (v) => (v && v > hoyEnArgentina() ? 'La fecha de nacimiento no puede ser futura.' : ''),
+  paciente_edad: (v) => {
+    if (v === '') return '';
+    const edad = Number(v);
+    return Number.isInteger(edad) && edad >= 0 && edad <= 120 ? '' : 'La edad tiene que ser un número entre 0 y 120.';
+  },
+  paciente_telefono: (v) =>
+    v.trim() === '' || /^[\d\s()+-]{6,20}$/.test(v.trim()) ? '' : 'El teléfono lleva solo números (puede tener espacios o guiones).',
+  paciente_email: (v) =>
+    v.trim() === '' || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()) ? '' : 'Revisá el mail, por ejemplo nombre@gmail.com.',
+  tamano_cm: (v) =>
+    v.trim() === '' || /^\d{1,3}([,.]\d)?$/.test(v.trim()) ? '' : 'Escribí un número con hasta un decimal, por ejemplo 1,5.',
+};
+
+// Marca (o desmarca) un campo: borde rojo + mensaje debajo
+function marcarCampo(input, mensaje) {
+  const etiqueta = input.closest('label');
+  let error = etiqueta.querySelector('.error-campo');
+
+  if (mensaje) {
+    if (!error) {
+      error = document.createElement('span');
+      error.className = 'error-campo';
+      error.id = `error-${input.name}`;
+      etiqueta.append(error);
+    }
+    error.textContent = mensaje;
+    input.setAttribute('aria-invalid', 'true');
+    input.setAttribute('aria-describedby', error.id); // el lector de pantalla lee el error
+  } else {
+    error?.remove();
+    input.removeAttribute('aria-invalid');
+    input.removeAttribute('aria-describedby');
+  }
+}
+
+// Revisa todos los campos con regla. Devuelve el primero con error (o null).
+function validarFicha(formulario) {
+  let primero = null;
+  for (const [nombre, regla] of Object.entries(REGLAS)) {
+    const input = formulario.elements[nombre];
+    const mensaje = regla(input.value);
+    marcarCampo(input, mensaje);
+    if (mensaje && !primero) primero = input;
+  }
+  return primero;
+}
+
+function limpiarErrores(formulario) {
+  for (const nombre of Object.keys(REGLAS)) {
+    marcarCampo(formulario.elements[nombre], '');
+  }
+}
+
+// Mientras se escribe: al salir de un campo se revisa, y si estaba en rojo,
+// se vuelve a revisar con cada tecla para que el rojo se vaya apenas queda bien.
+$('form-ficha').addEventListener('focusout', (evento) => {
+  const input = evento.target;
+  const regla = REGLAS[input.name];
+  if (!regla) return;
+  // Se espera un instante antes de mostrar el error: si la persona tocó "Guardar",
+  // el mensaje nuevo empujaría el botón hacia abajo y el toque no le daría.
+  setTimeout(() => marcarCampo(input, regla(input.value)), 250);
+});
+
+$('form-ficha').addEventListener('input', (evento) => {
+  const regla = REGLAS[evento.target.name];
+  if (regla && evento.target.getAttribute('aria-invalid') === 'true') {
+    marcarCampo(evento.target, regla(evento.target.value));
+  }
+});
+
+// Al cargar la fecha de nacimiento, la edad se completa sola (se puede corregir a mano)
+$('form-ficha').elements.paciente_nacimiento.addEventListener('change', (evento) => {
+  const nacimiento = evento.target.value;
+  if (!nacimiento) return;
+  const edad = calcularEdad(nacimiento);
+  if (edad >= 0 && edad <= 120) {
+    $('form-ficha').elements.paciente_edad.value = edad;
+  }
+});
+
 // Completar el formulario de la ficha (con lo que armó la IA, o vacío)
 function mostrarFicha(ficha, textoOriginal, aviso) {
   const campos = $('form-ficha').elements;
+  limpiarErrores($('form-ficha'));
   campos.paciente_nombre.value = ficha.paciente_nombre ?? '';
   campos.paciente_edad.value = ficha.paciente_edad ?? '';
   campos.tamano_cm.value = ficha.tamano_cm != null ? formatearCm(ficha.tamano_cm) : '';
@@ -353,6 +610,13 @@ function mostrarFicha(ficha, textoOriginal, aviso) {
   campos.ubicacion.value = ficha.ubicacion ?? '';
   campos.fecha_cirugia.value = ficha.fecha_cirugia ?? '';
   campos.notas.value = ficha.notas ?? '';
+  campos.hora.value = ficha.hora ? formatearHora(ficha.hora) : '';
+  campos.procedimiento.value = ficha.procedimiento ?? '';
+  campos.paciente_dni.value = ficha.paciente_dni ?? '';
+  campos.paciente_nacimiento.value = ficha.paciente_nacimiento ?? '';
+  campos.paciente_telefono.value = ficha.paciente_telefono ?? '';
+  campos.paciente_email.value = ficha.paciente_email ?? '';
+  campos.obra_social.value = ficha.obra_social ?? '';
 
   $('ficha-aviso').textContent = aviso;
   $('texto-original-contenido').textContent = textoOriginal;
@@ -370,6 +634,15 @@ $('form-ficha').addEventListener('submit', async (evento) => {
   evento.preventDefault();
   const campos = evento.target.elements;
 
+  // Primero, revisar los campos. Si hay errores, se marcan en rojo y se va al primero.
+  const primerError = validarFicha(evento.target);
+  if (primerError) {
+    $('ficha-aviso').textContent = 'Revisá los campos marcados en rojo.';
+    primerError.focus();
+    primerError.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    return;
+  }
+
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) {
     mostrarVista('login');
@@ -384,8 +657,16 @@ $('form-ficha').addEventListener('submit', async (evento) => {
     ubicacion: textoONull(campos.ubicacion.value),
     fecha_cirugia: campos.fecha_cirugia.value || null,
     notas: textoONull(campos.notas.value),
+    hora: campos.hora.value || null,
+    procedimiento: textoONull(campos.procedimiento.value),
+    paciente_dni: soloDigitos(campos.paciente_dni.value),
+    paciente_nacimiento: campos.paciente_nacimiento.value || null,
+    paciente_telefono: textoONull(campos.paciente_telefono.value),
+    paciente_email: textoONull(campos.paciente_email.value),
+    obra_social: textoONull(campos.obra_social.value),
     cargado_por: session.user.id,
   };
+
 
   const boton = $('btn-guardar');
   boton.disabled = true;
@@ -419,6 +700,7 @@ $('form-ficha').addEventListener('submit', async (evento) => {
 
 function limpiarNuevo() {
   idEditando = null;
+  limpiarErrores($('form-ficha'));
   $('titulo-nuevo').textContent = 'Nuevo paciente';
   $('btn-volver-texto').hidden = false;
   $('form-texto').reset();
@@ -432,7 +714,6 @@ function limpiarNuevo() {
 
 // Mensaje corto arriba de la pantalla, que se va solo.
 // Opcional: un botón (por ejemplo "Deshacer") con lo que hace al tocarlo.
-let temporizadorAviso;
 function avisar(texto, opciones = {}) {
   const aviso = $('aviso-global');
   const accion = $('aviso-accion');
@@ -532,6 +813,39 @@ function formatearCm(valor) {
 // La fecha de hoy en Argentina como 'YYYY-MM-DD' (para que la IA entienda "el jueves 10")
 function hoyEnArgentina() {
   return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Argentina/Mendoza' });
+}
+
+// '08:30:00' → '08:30'
+function formatearHora(hora) {
+  return hora.slice(0, 5);
+}
+
+// '28396407' → '28.396.407'
+function formatearDni(dni) {
+  return Number(dni).toLocaleString('es-AR');
+}
+
+// '1980-08-01' → '01/08/1980' (sin pasar por Date, para no correr el día)
+function formatearFechaCorta(fechaTexto) {
+  const [anio, mes, dia] = fechaTexto.split('-');
+  return `${dia}/${mes}/${anio}`;
+}
+
+// Edad cumplida a una fecha (por defecto, hoy)
+function calcularEdad(nacimientoTexto, referencia = new Date()) {
+  const [anio, mes, dia] = nacimientoTexto.split('-').map(Number);
+  let edad = referencia.getFullYear() - anio;
+  const yaCumplio =
+    referencia.getMonth() + 1 > mes ||
+    (referencia.getMonth() + 1 === mes && referencia.getDate() >= dia);
+  if (!yaCumplio) edad -= 1;
+  return edad;
+}
+
+// '28.396.407' → '28396407' · '' → null
+function soloDigitos(texto) {
+  const digitos = texto.replace(/\D/g, '');
+  return digitos === '' ? null : digitos;
 }
 
 // '54' → 54 · '' → null

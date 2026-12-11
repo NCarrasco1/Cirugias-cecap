@@ -370,3 +370,88 @@ ni siquiera llamando a la API a mano.
 - Nada se borra: el historial crece hasta que se defina el plazo de conservación con las doctoras
   (después, borrado automático con `pg_cron`).
 
+## 10. PDF del día para la secretaria
+
+- Cada día de la lista tiene un botón **PDF** (los "Sin fecha" no, porque no hay quirófano que organizar).
+  Como no operan todos los jueves, se descarga **por día de cirugía**, no por semana.
+- El PDF se arma **en el celular**, sin servidor, con dos librerías:
+  - **jsPDF**: crea el documento (A4 apaisado, título, fecha de generación).
+  - **jspdf-autotable**: arma la tabla (paciente, edad, diagnóstico, tamaño, ubicación, notas, quién lo cargó).
+- **`import()` dinámico + precarga**: las librerías no se bajan al abrir la app, sino en segundo plano
+  cuando aparece el panel (`precargarPDF`). Así la app abre rápido y, al tocar PDF, el archivo sale al instante.
+  Esto importa en el iPhone: el menú "Compartir" solo se abre si se llama enseguida después del toque.
+- **`navigator.share({ files })`**: abre el menú Compartir del celular (WhatsApp, Mail, Archivos).
+  Solo en pantallas táctiles: `matchMedia('(pointer: coarse)')` es verdadero cuando se usa el dedo y no el mouse.
+  En la PC se descarga directo con `doc.save(...)` (Windows también tiene "Compartir", pero ahí no sirve tanto).
+- **Privacidad**: el pie de cada página recuerda que tiene datos de pacientes.
+  El archivo, una vez descargado, ya no está protegido por la base: mandarlo por un chat privado
+  y que no queden copias de más.
+
+## 11. Caché y versiones
+
+GitHub Pages le dice al navegador que guarde los archivos unos minutos. Si se sube un `app.js` nuevo,
+el celular puede seguir usando el viejo un rato.
+Solución: en `index.html` los archivos se piden con una versión, `app.js?v=4`, `styles.css?v=4`.
+Para el navegador, `?v=5` es otro archivo, así que lo baja de nuevo.
+**Regla: cada vez que cambies `app.js` o `styles.css`, subí el número en `index.html`.**
+
+**Bug encontrado al probar:** `let librosPDF` estaba declarada más abajo en el archivo, pero al arrancar,
+si hay sesión, `mostrarPanel()` ya la usaba. Con `let`/`const`, la variable **no existe hasta que se ejecuta
+su línea** (se llama *temporal dead zone*), y JavaScript tira *"Cannot access before initialization"*.
+Las funciones (`function ...`) no tienen ese problema porque se "suben" al principio (*hoisting*).
+Solución: todas las variables de estado van arriba de todo en `app.js`.
+
+## 12. Datos completos del paciente
+
+Basado en cómo anotan hoy las doctoras, se agregaron 7 columnas (SQL `08_campos_paciente`):
+`hora`, `procedimiento` (tipo de cirugía), `paciente_dni`, `paciente_nacimiento`,
+`paciente_telefono`, `paciente_email`, `obra_social`.
+
+**En la base**
+- `alter table ... add column`: agrega columnas sin perder datos (las filas viejas quedan con `null`).
+- El DNI y el teléfono son `text`: no se hacen cuentas con ellos y no se pierden ceros.
+- `check (paciente_dni ~ '^\d{7,8}$')`: la base exige 7 u 8 dígitos, sin puntos (expresión regular).
+- Como el `update` se da **por columna** (paso 07), las columnas nuevas arrancaron sin permiso de edición
+  y hubo que habilitarlas (`grant update (...)`). Mínimo privilegio: nada se abre solo.
+- Auditoría: `information_schema.columns` (qué columnas hay) y `information_schema.column_privileges`
+  (quién puede editar cada una). Guardado como `09_auditoria_permisos`.
+
+**En la app**
+- La ficha se divide en dos grupos con `<fieldset>` + `<legend>`: **Paciente** y **Cirugía**
+  (también ayuda a los lectores de pantalla).
+- **Edad automática**: al elegir la fecha de nacimiento, `calcularEdad()` completa la edad
+  (resta los años y, si todavía no cumplió en el año, resta uno más). Se puede corregir a mano.
+- **DNI**: se acepta con o sin puntos; `soloDigitos()` los saca antes de guardar.
+  La app valida 7 u 8 números para mostrar un mensaje claro; la base lo vuelve a controlar igual.
+- **Tipo de cirugía** con `<datalist>`: sugiere "Cirugía de Mohs" pero deja escribir otra cosa.
+- **Hora**: la lista se ordena por fecha y después por hora (`.order(...).order('hora')`).
+- En la lista: la hora arriba del nombre, y una línea con tipo de cirugía, obra social, DNI y teléfono.
+  El teléfono es un link `tel:` (tocándolo, el celular llama).
+- En el PDF: Hora, Paciente (nombre, DNI, nacimiento y edad en la misma celda), Contacto (teléfono y mail),
+  Obra social, Cirugía, Diagnóstico, Ubicación, Tamaño, Notas y quién lo cargó.
+- `formatearFechaCorta('1980-08-01')` → `01/08/1980` separando el texto, sin `new Date`,
+  para evitar el problema de la zona horaria (sección 2.2 g).
+
+## 13. Validación de la ficha (errores en rojo)
+
+Antes: si un dato estaba mal, el aviso aparecía arriba de todo (fuera de la vista) o salía el cartelito
+del navegador, que en el celular casi no se ve.
+
+Ahora:
+- `novalidate` en el `<form>`: apaga los cartelitos del navegador; los errores los maneja la app.
+- `REGLAS`: un objeto con una función por campo. Recibe lo escrito y devuelve `''` (bien) o el mensaje de error.
+  Ejemplos: DNI solo números y 7 u 8 dígitos; edad entre 0 y 120; mail con forma de mail;
+  nacimiento no puede ser futuro; tamaño con hasta un decimal.
+- `marcarCampo(input, mensaje)`: pone borde rojo y el mensaje debajo del campo, o los saca.
+  - `aria-invalid="true"`: le dice al navegador (y al lector de pantalla) que el campo está mal.
+    El CSS usa ese mismo atributo para pintarlo: `input[aria-invalid="true"]`.
+  - `aria-describedby`: el lector de pantalla lee el mensaje de error al llegar al campo.
+- Cuándo se revisa:
+  - Al **salir** de un campo (`focusout`).
+  - Mientras se **corrige** un campo que estaba en rojo (`input`): el rojo se va apenas queda bien.
+  - Al tocar **Guardar**: se revisan todos, se marca cada error y la pantalla va al primero (`scrollIntoView`).
+- **Dos capas**: la app avisa rápido y claro; la base (con sus `check`) igual rechaza lo inválido
+  si alguien saltea la app. Nunca se confía solo en lo que valida la página.
+- Expresiones regulares usadas: `\d` = un dígito, `{7,8}` = entre 7 y 8 veces, `^...$` = de principio a fin,
+  `[^\s@]+` = uno o más caracteres que no sean espacio ni @.
+
